@@ -1,0 +1,21 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const templates=[
+ {title:'สร้างเนื้อหา',sub:'บทความ • โพสต์ • สคริปต์',prompt:'ช่วยร่างโพสต์ประชาสัมพันธ์ภาษาไทยสำหรับร้านค้าท้องถิ่น'},
+ {title:'ผู้ช่วยธุรกิจ',sub:'วางแผน • การขาย • บริการ',prompt:'ช่วยวางแผนงานร้านค้าประจำวันและจัดลำดับความสำคัญ'},
+ {title:'เขียนโปรแกรม',sub:'โค้ด • วิเคราะห์ • อธิบาย',prompt:'ช่วยอธิบายแนวทางสร้างเว็บไซต์สำหรับร้านค้า'},
+ {title:'เรียนรู้และสรุป',sub:'อธิบาย • สรุป • คิดไอเดีย',prompt:'ช่วยอธิบายเรื่อง AI สำหรับผู้เริ่มต้นเป็นภาษาไทย'}
+];
+let history=[], busy=false, configured=false, epoch=0;
+const conversation=$('conversation'), welcome=$('welcome');
+function setStatus(){const live=$('mode').value==='live';$('keyWrap').hidden=!live;$('status').textContent=live?(configured?'พร้อมตั้งค่าการเข้าถึง':'ยังไม่เชื่อม AI'):'โหมดทดลอง';$('hint').textContent=live?'โหมดจริงส่งข้อความไปยังเซิร์ฟเวอร์ AI ที่ผู้ดูแลกำหนด • อย่าส่งข้อมูลอ่อนไหว':'ทดลองได้โดยไม่ต้องเข้าสู่ระบบ • ข้อความไม่ถูกส่งไปยัง AI';}
+function fill(t){$('message').value=t.prompt;$('message').focus();}
+for(const t of templates){const card=document.createElement('button');card.type='button';card.className='card';const b=document.createElement('b');b.textContent=t.title;const s=document.createElement('small');s.textContent=t.sub;card.append(b,s);card.addEventListener('click',()=>fill(t));$('cards').append(card);const side=document.createElement('button');side.type='button';side.className='tool';side.textContent=t.title;side.addEventListener('click',()=>fill(t));$('tools').append(side);}
+function clear(){epoch++;history=[];conversation.querySelectorAll('.msg').forEach(el=>el.remove());welcome.hidden=false;$('message').value='';}
+$('newChat').addEventListener('click',clear);
+$('mode').addEventListener('change',()=>{clear();$('access').value='';setStatus();});
+function add(role,text,error=false){welcome.hidden=true;const item=document.createElement('div');item.className='msg '+role+(error?' error':'');const label=document.createElement('strong');label.textContent=role==='user'?'คุณ':($('mode').value==='demo'?'ตัวอย่าง • ไม่ใช่ AI':'WORAMET AI');const content=document.createElement('div');content.textContent=text;item.append(label,content);conversation.append(item);item.scrollIntoView({block:'nearest',behavior:'smooth'});return item;}
+function example(){return 'นี่คือข้อความตัวอย่างเพื่อทดสอบหน้าสนทนา (ไม่ได้วิเคราะห์คำถามด้วย AI)\n\nเมื่อเชื่อมโมเดลจริง ระบบจะส่งคำถามของคุณให้โมเดลที่เลือกและแสดงคำตอบตรงนี้\n\nลองเลือกเครื่องมืออื่น หรือเริ่มสนทนาใหม่ได้ทันที';}
+async function probe(){try{const r=await fetch('/api/chat',{cache:'no-store'});if(r.ok){const j=await r.json();configured=j.configured===true;for(const o of $('model').options){if(Array.isArray(j.models))o.dataset.available=String(j.models.includes(o.value));}}}catch{}setStatus();}
+$('chatForm').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const msg=$('message').value.trim();if(!msg)return;const live=$('mode').value==='live';const model=$('model').value;const access=$('access').value;const run=epoch;add('user',msg);$('message').value='';if(!live){add('assistant',example());return;}if(!configured){add('assistant','ยังไม่ได้ตั้งค่าเซิร์ฟเวอร์ AI จริง กรุณาติดต่อผู้ดูแลระบบ',true);return;}if(!access){add('assistant','กรุณากรอกรหัสการเข้าถึงของผู้ดูแลก่อนใช้งาน',true);return;}busy=true;$('send').disabled=true;$('send').textContent='กำลังตอบ…';const pending=add('assistant','กำลังประมวลผล…');try{const messages=[...history,{role:'user',content:msg}].slice(-12);const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+access},body:JSON.stringify({model,messages})});const data=await res.json();if(!res.ok||typeof data.reply!=='string')throw new Error(data.error||'ไม่สามารถเชื่อมต่อ AI');if(epoch===run){pending.remove();add('assistant',data.reply);history=[...messages,{role:'assistant',content:data.reply}].slice(-12);}}catch(err){if(epoch===run){pending.remove();add('assistant',err.message,true);}}finally{busy=false;$('send').disabled=false;$('send').textContent='ส่ง ↑';}});
+probe();
