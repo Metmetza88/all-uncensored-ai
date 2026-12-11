@@ -1,1 +1,15 @@
-{"name":"woramet-ai-center","version":"0.1.0","private":true,"scripts":{"test":"node --test","build":"npm test"},"engines":{"node":">=22"}}
+{
+  "name": "woramet-ai-center",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "build": "npm test",
+    "setup:local": "node scripts/setup-local.js",
+    "local": "node --env-file-if-exists=.env.local local-server.js",
+    "check:local": "node --env-file-if-exists=.env.local scripts/check-local.js"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}
